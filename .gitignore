@@ -1,0 +1,15 @@
+# Virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local databases & vector store
+db.sqlite3
+chroma_db/
+
+# Uploaded media & environment secrets
+media/
+.env
