@@ -1,16 +1,31 @@
 import os
+import re
 import json
-import chromadb
 from groq import Groq
 from django.shortcuts import render, redirect
 from django.http import JsonResponse, StreamingHttpResponse
 from pypdf import PdfReader
 
-DB_CLIENT = chromadb.PersistentClient(path="./chroma_db")
-COLLECTION = DB_CLIENT.get_or_create_collection("Documents")
-
 GROQ_CLIENT = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 LLM_MODEL = "openai/gpt-oss-120b"
+
+
+def _get_top_chunks(chunks, query, top_k=4):
+    """Lightweight keyword overlap retrieval using zero extra RAM."""
+    if not chunks:
+        return []
+    query_words = set(re.findall(r"\w+", query.lower()))
+    if not query_words:
+        return chunks[:top_k]
+
+    scored = []
+    for idx, chunk in enumerate(chunks):
+        chunk_words = set(re.findall(r"\w+", chunk.lower()))
+        score = len(query_words & chunk_words)
+        scored.append((score, -idx, chunk))
+
+    scored.sort(reverse=True)
+    return [item[2] for item in scored[:top_k]]
 
 
 def chat_home(request):
@@ -33,30 +48,19 @@ def upload_pdf(request):
         if not full_text.strip():
             return JsonResponse({'error': 'The uploaded PDF appears to be empty.'}, status=400)
 
-        chunk_size = 1000
+        chunk_size = 1500
         chunks = [
             full_text[i:i + chunk_size].strip()
             for i in range(0, len(full_text), chunk_size)
             if full_text[i:i + chunk_size].strip()
         ]
 
-        global COLLECTION
-        try:
-            DB_CLIENT.delete_collection("Documents")
-        except Exception:
-            pass
-
-        COLLECTION = DB_CLIENT.get_or_create_collection("Documents")
-
-        ids = [f"doc_chunk_{i}" for i in range(len(chunks))]
-        documents = [chunk for chunk in chunks]
-
-        if ids:
-            COLLECTION.add(ids=ids, documents=documents)
-
+        # Save extracted chunks directly in session (lightweight, works on 512MB RAM)
+        request.session['pdf_chunks'] = chunks[:40]
+        request.session['pdf_name'] = pdf_file.name
         if 'chat_history' in request.session:
             del request.session['chat_history']
-            request.session.modified = True
+        request.session.modified = True
 
         return JsonResponse({
             'success': f"Successfully indexed {len(chunks)} fragments from '{pdf_file.name}'."
@@ -74,24 +78,12 @@ def ask_query(request):
     if not user_query:
         return JsonResponse({'error': 'Query cannot be empty.'}, status=400)
 
-    context_str = "No specific document context found."
+    chunks = request.session.get('pdf_chunks', [])
+    if not chunks:
+        return JsonResponse({'error': 'Please upload and process a PDF first.'}, status=400)
 
-    try:
-        results = COLLECTION.query(query_texts=[user_query], n_results=3)
-        raw_docs = results.get('documents', [[]])
-
-        retrieved_docs = (
-            raw_docs[0]
-            if raw_docs and isinstance(raw_docs, list) and len(raw_docs) > 0 and isinstance(raw_docs[0], list)
-            else raw_docs
-        )
-        cleaned_docs = [str(doc).strip() for doc in retrieved_docs if doc]
-
-        if cleaned_docs:
-            context_str = "\n---\n".join(cleaned_docs)
-
-    except Exception as e:
-        return JsonResponse({'error': f"Context retrieval failure: {str(e)}"}, status=500)
+    top_chunks = _get_top_chunks(chunks, user_query, top_k=4)
+    context_str = "\n---\n".join(top_chunks) if top_chunks else "No specific document context found."
 
     system_prompt = (
         "You are an expert document assistant. Use exclusively the following pieces of context to answer the question. "
