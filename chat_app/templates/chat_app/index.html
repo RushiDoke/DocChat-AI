@@ -110,8 +110,7 @@
             <span>Document Q&amp;A Session</span>
           </div>
           <span class="header-badge" id="sessionStatusBadge">
-            {% if chat_history %}Active Session{% else %}Waiting for PDF{% endif
-            %}
+            {% if chat_history %}Active Session{% else %}Waiting for PDF{% endif %}
           </span>
         </header>
 
@@ -150,25 +149,13 @@
               placeholder="{% if chat_history %}Ask a question about your PDF...{% else %}Upload & process a PDF first to unlock chat...{% endif %}"
               autocomplete="off"
               required
-              {%
-              if
-              not
-              chat_history
-              %}disabled{%
-              endif
-              %}
+              {% if not chat_history %}disabled{% endif %}
             />
             <button
               type="submit"
               class="send-btn"
               id="sendBtn"
-              {%
-              if
-              not
-              chat_history
-              %}disabled{%
-              endif
-              %}
+              {% if not chat_history %}disabled{% endif %}
             >
               <span>Send</span>
               <svg
@@ -225,7 +212,7 @@
             <div class="social-links">
               <!-- GitHub -->
               <a
-                href="https://github.com/RushiDoke"
+                href="https://github.com/RushikeshDoke"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="GitHub"
@@ -245,7 +232,7 @@
 
               <!-- LinkedIn -->
               <a
-                href="https://www.linkedin.com/in/rushikesh-doke-5a8a1a327?utm_source=share&utm_campaign=share_via&utm_content=profile&"
+                href="https://linkedin.com&RushikeshDoke"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="LinkedIn"
@@ -265,7 +252,7 @@
 
               <!-- Instagram -->
               <a
-                href="https://instagram.com/rushi_doke45"
+                href="https://instagram.com/rushidoke_45"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
