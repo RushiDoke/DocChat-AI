@@ -9,29 +9,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeDocCard = document.getElementById('activeDocCard');
     const activeDocText = document.getElementById('activeDocText');
     const sessionStatusBadge = document.getElementById('sessionStatusBadge');
-    
+
     const chatForm = document.getElementById('chatForm');
     const queryInput = document.getElementById('queryInput');
     const sendBtn = document.getElementById('sendBtn');
     const chatMessages = document.getElementById('chatMessages');
     const toastContainer = document.getElementById('toastContainer');
-    
+
     const uploadUrl = uploadForm.dataset.url;
     const askUrl = chatForm.dataset.url;
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-    
+
     let isDocumentReady = !sendBtn.disabled;
     let selectedFile = null;
-    
+
     // Enable or lock chat input & send button
     function setChatEnabled(enabled, docTitle = '') {
         isDocumentReady = enabled;
         queryInput.disabled = !enabled;
         sendBtn.disabled = !enabled;
         queryInput.placeholder = enabled
-        ? 'Ask a question about your PDF...'
-        : 'Upload & process a PDF first to unlock chat...';
-        
+            ? 'Ask a question about your PDF...'
+            : 'Upload & process a PDF first to unlock chat...';
+
         if (enabled) {
             activeDocCard.classList.remove('d-none');
             const label = docTitle ? `Indexed: ${docTitle}` : 'Document indexed & ready';
@@ -40,14 +40,14 @@ document.addEventListener('DOMContentLoaded', () => {
             sessionStatusBadge.textContent = 'Document Ready';
         }
     }
-    
+
     function scrollToBottom(smooth = true) {
         chatMessages.scrollTo({
             top: chatMessages.scrollHeight,
             behavior: smooth ? 'smooth' : 'auto'
         });
     }
-    
+
     // Toast notification helper
     function showToast(message, type = 'success') {
         const alert = document.createElement('div');
@@ -60,14 +60,14 @@ document.addEventListener('DOMContentLoaded', () => {
         toastContainer.appendChild(alert);
         setTimeout(() => alert.remove(), 4500);
     }
-    
+
     // Clean Markdown -> HTML Parser with uniform list alignment
     function formatMarkdown(rawText) {
         let text = rawText
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-        
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+
         // 1. Preserve fenced code/diagram blocks (```...```)
         const codeBlocks = [];
         text = text.replace(/```[\w]*\n?([\s\S]*?)```/g, (_, code) => {
@@ -75,43 +75,43 @@ document.addEventListener('DOMContentLoaded', () => {
             codeBlocks.push(`<pre><code>${code.trim()}</code></pre>`);
             return `__CODE_BLOCK_${index}__`;
         });
-        
+
         // 2. Inline code (`...`)
         text = text.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-        
+
         // 3. Bold (**...**)
         text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        
+
         // 4. Headings (#, ##, ###, ####)
         text = text.replace(/^#{1,4}\s+(.+)$/gm, '<h3>$1</h3>');
-        
+
         // 5. Convert ALL list items (+ sub-bullets, * / - bullets, and 1. numbered items) before wrapping
         text = text.replace(/^\s*\+\s+(.+)$/gm, '<li class="sub-bullet">$1</li>');
         text = text.replace(/^\s*(?:[\*\-]|\d+\.)\s+(.+)$/gm, '<li>$1</li>');
-        
+
         // 6. Wrap consecutive <li> items into a single clean <ul>
         text = text.replace(/((?:<li(?:\s+class="sub-bullet")?>[\s\S]*?<\/li>\s*)+)/g, '<ul>$1</ul>');
-        
+
         // 7. Clean line breaks
         text = text.replace(/\n/g, '<br>');
         text = text
-        .replace(/<ul><br>/g, '<ul>')
-        .replace(/<\/li><br>/g, '</li>')
-        .replace(/<\/ul><br>/g, '</ul>')
-        .replace(/<\/h3><br>/g, '</h3>');
-        
+            .replace(/<ul><br>/g, '<ul>')
+            .replace(/<\/li><br>/g, '</li>')
+            .replace(/<\/ul><br>/g, '</ul>')
+            .replace(/<\/h3><br>/g, '</h3>');
+
         // 8. Restore code blocks
         codeBlocks.forEach((block, index) => {
             text = text.replace(`__CODE_BLOCK_${index}__`, block);
         });
-        
+
         return text;
     }
-    
+
     // Attach formatted HTML + Copy button to bot responses
     function populateBotBubble(bubbleElement, rawText) {
         bubbleElement.innerHTML = `<div class="bot-content">${formatMarkdown(rawText)}</div>`;
-        
+
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
         copyBtn.className = 'copy-msg-btn';
@@ -122,16 +122,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 setTimeout(() => (copyBtn.textContent = 'Copy answer'), 2000);
             });
         });
-        
+
         bubbleElement.appendChild(copyBtn);
     }
-    
+
     // Format pre-existing chat history on page load
     document.querySelectorAll('.message-bot[data-raw="true"]').forEach((bubble) => {
         populateBotBubble(bubble, bubble.textContent.trim());
     });
     scrollToBottom(false);
-    
+
     // Handle single selected File object & unlock Process button
     function handleFileSelect(file) {
         if (!file) return;
@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fileStatus.classList.remove('d-none');
         processBtn.disabled = false;
     }
-    
+
     // Open file picker on click or keyboard activation
     dropZone.addEventListener('click', (e) => {
         if (e.target !== pdfInput) {
@@ -158,7 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
             pdfInput.click();
         }
     });
-    
+
     dropZone.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -166,35 +166,35 @@ document.addEventListener('DOMContentLoaded', () => {
             pdfInput.click();
         }
     });
-    
+
     pdfInput.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files.item(0);
         if (file) {
             handleFileSelect(file);
         }
     });
-    
+
     ['dragenter', 'dragover'].forEach(evt => {
         dropZone.addEventListener(evt, (e) => {
             e.preventDefault();
             dropZone.classList.add('dragover');
         });
     });
-    
+
     ['dragleave', 'drop'].forEach(evt => {
         dropZone.addEventListener(evt, (e) => {
             e.preventDefault();
             dropZone.classList.remove('dragover');
         });
     });
-    
+
     dropZone.addEventListener('drop', (e) => {
         const file = e.dataTransfer.files && e.dataTransfer.files.item(0);
         if (file) {
             handleFileSelect(file);
         }
     });
-    
+
     // Upload & index PDF
     uploadForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -203,26 +203,26 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast('Please choose a PDF file first.', 'error');
             return;
         }
-        
+
         const selectedFileName = fileToUpload.name;
         const formData = new FormData();
         formData.append('uploaded_file', fileToUpload);
         formData.append('csrfmiddlewaretoken', csrfToken);
-        
+
         processBtn.disabled = true;
-        processBtn.textContent = 'Indexing PDF...';
-        
+        processBtn.textContent = 'Reading your PDF...';
+
         try {
             const response = await fetch(uploadUrl, {
                 method: 'POST',
                 body: formData
             });
             const data = await response.json();
-            
+
             if (response.ok) {
                 showToast(data.success, 'success');
                 setChatEnabled(true, selectedFileName);
-                
+
                 chatMessages.innerHTML = `
                     <div class="message-bot">
                         <strong class="bot-header">Document Indexed Successfully</strong>
@@ -233,14 +233,14 @@ document.addEventListener('DOMContentLoaded', () => {
                             <button type="button" class="prompt-chip" data-prompt="List the most important terms or concepts explained in this PDF.">Important concepts</button>
                         </div>
                     </div>`;
-                
+
                 chatMessages.querySelectorAll('.prompt-chip').forEach((chip) => {
                     chip.addEventListener('click', () => {
                         queryInput.value = chip.dataset.prompt;
                         chatForm.dispatchEvent(new Event('submit'));
                     });
                 });
-                
+
                 queryInput.focus();
             } else {
                 showToast(data.error || 'Error processing document.', 'error');
@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
             processBtn.textContent = 'Process Document';
         }
     });
-    
+
     // Submit chat question with live NDJSON token streaming
     chatForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -317,7 +317,7 @@ document.addEventListener('DOMContentLoaded', () => {
             populateBotBubble(botBubble, accumulatedText || 'No response received.');
         } catch (err) {
             botBubble.classList.remove('generation-loading-pulse');
-            botBubble.textContent = 'Connection error. Please ensure Django and Ollama are running.';
+            botBubble.textContent = 'Connection error. Please try again in a moment.';
         } finally {
             queryInput.disabled = false;
             sendBtn.disabled = false;

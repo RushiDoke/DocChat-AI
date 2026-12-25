@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import logging
 from groq import Groq
 from django.shortcuts import render, redirect
 from django.http import JsonResponse, StreamingHttpResponse
@@ -8,6 +9,9 @@ from pypdf import PdfReader
 
 GROQ_CLIENT = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 LLM_MODEL = "openai/gpt-oss-120b"
+MAX_PDF_BYTES = 10 * 1024 * 1024
+MAX_CHUNKS = 40
+logger = logging.getLogger(__name__)
 
 
 def _get_top_chunks(chunks, query, top_k=4):
@@ -41,6 +45,9 @@ def upload_pdf(request):
     if not pdf_file:
         return JsonResponse({'error': 'No file uploaded.'}, status=400)
 
+    if pdf_file.size > MAX_PDF_BYTES:
+        return JsonResponse({'error': 'Please upload a PDF smaller than 10 MB.'}, status=400)
+
     try:
         reader = PdfReader(pdf_file)
         full_text = "\n".join([page.extract_text() or "" for page in reader.pages])
@@ -56,18 +63,23 @@ def upload_pdf(request):
         ]
 
         # Save extracted chunks directly in session (lightweight, works on 512MB RAM)
-        request.session['pdf_chunks'] = chunks[:40]
+        request.session['pdf_chunks'] = chunks[:MAX_CHUNKS]
         request.session['pdf_name'] = pdf_file.name
         if 'chat_history' in request.session:
             del request.session['chat_history']
         request.session.modified = True
 
+        note = ''
+        if len(chunks) > MAX_CHUNKS:
+            note = ' This PDF is long, so only the first part can be searched.'
+
         return JsonResponse({
-            'success': f"Successfully indexed {len(chunks)} fragments from '{pdf_file.name}'."
+            'success': f"Successfully indexed {min(len(chunks), MAX_CHUNKS)} fragments from '{pdf_file.name}'.{note}"
         })
 
-    except Exception as e:
-        return JsonResponse({'error': f"Processing failed: {str(e)}"}, status=500)
+    except Exception:
+        logger.exception('PDF processing failed')
+        return JsonResponse({'error': 'Could not read this PDF. Try another file.'}, status=500)
 
 
 def ask_query(request):
@@ -116,8 +128,9 @@ def ask_query(request):
                 if token:
                     full_reply.append(token)
                     yield json.dumps({'token': token}) + "\n"
-        except Exception as e:
-            err_msg = f"\n\nError during synthesis: {str(e)}"
+        except Exception:
+            logger.exception('LLM request failed')
+            err_msg = "\n\nSorry, I could not finish that answer. Please try again."
             full_reply.append(err_msg)
             yield json.dumps({'token': err_msg}) + "\n"
         finally:
