@@ -103,6 +103,7 @@ def ask_query(request):
         "Formatting Rules:\n"
         "- Format your answer cleanly using Markdown headings (###), bullet points (*), and **bold** key terms.\n"
         "- Wrap any code snippets, formulas, or ASCII diagrams inside fenced code blocks (```).\n"
+        "- Never use Markdown tables or horizontal rules (---). Use bullet lists instead.\n"
         "- Keep explanations well-structured, concise, and easy to read.\n\n"
         f"CONTEXT:\n{context_str}"
     )
